@@ -797,6 +797,7 @@ def main():
 	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'frequency-copy-main-compat.patch', cwd=tree)
 	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
 	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'frequency-copy-lang.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'large-bubble-menus.patch', cwd=tree)
 	version = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
 	p25_phase2_options = ()

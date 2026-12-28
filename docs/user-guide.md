@@ -10,6 +10,11 @@ before you install it:
 
 ## Display style
 
+Select a Bubble style under **Settings → Display → Visual style** and press **OK** from Home.
+The menu shows up to four large entries. Use **Up** and **Down** to scroll.
+Choose **Dark** or **Light** under **Settings → Display → Theme** for the Bubble colors.
+High contrast, night and Black/orange keep their own colors on the large entries.
+
 Choose **Settings → Display → Visual style → Light Pink** for the pastel Bubbles palette.
 It uses blush cards, plum text and a darker pink selection. The Spanish menu calls it **Rosa claro**.
 
