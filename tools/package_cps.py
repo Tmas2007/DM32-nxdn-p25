@@ -91,6 +91,7 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         shutil.copyfile(ASSETS / "signal-tools-custommodes.js", tree / "static/js/flasher/custommodes.js")
         git("apply", str(ASSETS / "privacy-session.patch"))
         git("apply", "-C1", str(ASSETS / "startup-tone.patch"))
+        git("apply", "-C1", str(ASSETS / "radio-options.patch"))
         shutil.copyfile(ASSETS / "startup-tone.test.mjs", tree / "tests/startup-tone.test.mjs")
         subprocess.run(["node", "--test", str(tree / "tests/startup-tone.test.mjs")], check=True)
         shutil.copyfile(ASSETS / "privacy-session.js", tree / "static/js/editor/privacy-session.js")

@@ -231,7 +231,7 @@ index 2cebeb1..5395b09 100644
  			"up expect:focus=My_longitude expect:shows=-71.0589 "
  			"up expect:focus=My_latitude expect:shows=42.3601 "
  			"up expect:focus=My_source expect:shows=GPS "
-@@ -3269,14 +3269,14 @@ static void dstar_received_checks(void)
+@@ -3269,9 +3269,9 @@ static void dstar_received_checks(void)
  		}
  	}
  	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
@@ -242,6 +242,7 @@ index 2cebeb1..5395b09 100644
  		"dstarnofix expect:shows=-- expect:hides=4.8_km", err, sizeof err)) {
  		printf("FAIL D-STAR range needs both positions: %s\n", err); fails++;
  	}
+@@ -3278,5 +3278,5 @@ static void dstar_received_checks(void)
  	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
 -	if (!sim_run("dstar dlmode:dstar dstarposition:423601000,-710589000 quick 9 up "
 +	if (!sim_run("dstar dlmode:dstar dstarposition:423601000,-710589000 quick 9 up ok up "
