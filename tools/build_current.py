@@ -188,6 +188,9 @@ def run(*args, cwd=None):
 	if args[:2] == ('git', 'apply'):
 		# The build tree is checked out with LF. Some overlay patches have CRLF in the repository.
 		patch = Path(args[-1]).read_bytes().replace(b'\r\n', b'\n')
+		if Path(args[-1]).name == 'ais-rx.patch' and b'T_DTMF, T_CALLER, T_COUNT' in (Path(cwd) / 'core/ui/ui_menus.c').read_bytes():
+			# The optional caller-details overlay appends one more tool to this enum.
+			patch = patch.replace(b'T_DTMF, T_COUNT', b'T_DTMF, T_CALLER, T_COUNT')
 		subprocess.run([*command[:-1], '-'], input=patch, cwd=cwd, check=True)
 	else:
 		subprocess.run(command, cwd=cwd, check=True)
@@ -760,6 +763,7 @@ def main():
 	run('git', 'apply', '--binary', PATCH_DIR / 'satellite-dual-warning.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dtmf-rollover.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'caller-startup.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'display-and-radio-options.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'zone-bulk.patch', cwd=tree)
 	if args.dmr_log:
 		run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'dmr-rx-log.patch', cwd=tree)
@@ -775,7 +779,7 @@ def main():
 		run('git', 'apply', '--binary', PATCH_DIR / 'signal-tools-tests.patch', cwd=tree)
 	# The version is this repository's commit, the time its commit time: the patched tree is never committed
 	if args.tetra:
-		patches = ['tetra-rx.patch', 'tetra-es.patch', 'tetra-channels.patch', 'tetra-sim-kv.patch', 'tetra-aach-rm.patch', 'tetra-scan-raster.patch', 'tetra-reacquire.patch']
+		patches = ['tetra-rx.patch', 'tetra-es.patch', 'tetra-channels.patch', 'tetra-sim-kv.patch', 'tetra-aach-rm.patch', 'tetra-scan-raster.patch', 'tetra-reacquire.patch', 'tetra-cell-lock.patch']
 		if args.tetra_board == 'dm1801pro':
 			patches.append('tetra-dm1801pro.patch')
 		for patch in patches:

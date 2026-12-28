@@ -67,7 +67,7 @@ index dbcb781..1906f3d 100644
  void ui_home_draw(void)
  {
 +#if CONFIG_RTC
-+	ui_st.clock_home = true;
++	ui_st.clock_home = !ui_hide_clock;
 +#endif
  	ui_draw_home(view, &ui_st);
 +#if CONFIG_RTC
