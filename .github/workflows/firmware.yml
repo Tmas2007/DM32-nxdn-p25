@@ -281,6 +281,8 @@ jobs:
           name: rfoundry-dm32-${{ steps.package.outputs.version }}
           path: dist/*
 
+      # Success starts dm32-languages.yml. The flasher requires dm32-languages.zip,
+      # so only the language workflow notifies it after uploading the complete set.
       - name: Publish the release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -317,17 +319,4 @@ jobs:
           else
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
               --title "${TITLE:-NXDN-P25-DM32 $VERSION}" --notes-file notes.md
-          fi
-
-      # Optional: with a token that may run workflows in dm32-web-cps-flasher (secret FLASHER_TOKEN), the flasher
-      # updates right away; without it, its Sync firmware workflow finds the release on its next scheduled check
-      - name: Tell the web flasher
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.FLASHER_TOKEN }}
-        run: |
-          if [ -n "$GH_TOKEN" ]; then
-            gh workflow run sync-firmware.yml --repo donttellmeimcute/dm32-web-cps-flasher
-          else
-            echo "No FLASHER_TOKEN: the flasher picks the release up on its next scheduled check"
           fi

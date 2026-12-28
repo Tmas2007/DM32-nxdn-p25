@@ -513,9 +513,11 @@ al servicio de aficionados y, desde 225 MHz, al fijo y móvil. [Cuadro Nacional 
 Si usas `--tree`, elige un directorio dedicado y vacío la primera vez. Al volver a compilar en ese directorio,
 la herramienta restablece el commit base y elimina los archivos sin seguimiento fuera de `build/`.
 
-**Compilación y release automáticas:** cada commit a `main` pasa las pruebas host y publica las variantes sin
-códec, sus manifiestos y `SHA256SUMS` en la misma release. Después solicita la sincronización del flasher si
-`FLASHER_TOKEN` está configurado. El workflow usa código fuente y la toolchain C-SKY.
+**Compilación y publicación automáticas.** Tras las pruebas en el equipo de compilación, el flujo de firmware
+publica las variantes sin códec, sus manifiestos y `SHA256SUMS`. El flujo de idiomas verifica y adjunta
+`dm32-languages.zip` a esa misma versión. Solo entonces solicita la sincronización del flasher. Si falta
+`FLASHER_TOKEN` o falla el aviso, la sincronización programada del flasher recoge la versión completa.
+La compilación utiliza el código fuente y la cadena de herramientas C-SKY.
 
 ## Apoya el proyecto
 

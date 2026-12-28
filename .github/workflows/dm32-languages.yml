@@ -137,7 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" dm32-languages.zip --repo "$GITHUB_REPOSITORY" --clobber
-      # Firmware's initial notification arrives before this required archive exists.
+      # The scheduled sync is the fallback if this optional notification fails.
       - name: Notify the flasher after the verified language pack is available
         if: github.ref == 'refs/heads/main'
         env:
