@@ -1176,12 +1176,12 @@ index 6b0ef3c..40b9ce7 100644
  		__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
  		uint8_t progress = __atomic_load_n(&wx.progress, __ATOMIC_RELAXED);
  		if (progress) {
-@@ -573,7 +625,7 @@ bool radio_ysf_wx_verify(uint32_t now_ms)
+@@ -573,7 +625,8 @@ bool radio_ysf_wx_verify(uint32_t now_ms)
  }
  
  static const ysf_engine_hooks_t voice_hooks = {
--	.rx_fr = wx_frame,
-+	.rx_fr = wx_frame, .rx_data_diag = wx_data_diag,
++	.rx_data_diag = wx_data_diag,
+ 	.rx_fr = wx_frame,
  	.rx_start = v_start, .rx_voice = v_voice, .rx_end = v_end, .tx_voice = v_tx,
  #if CONFIG_P25 && CONFIG_IMBE
  	.rx_vw = vw_voice, .tx_vw = vw_next,

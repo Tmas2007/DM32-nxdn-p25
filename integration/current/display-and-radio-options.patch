@@ -183,3 +183,65 @@
  #if CONFIG_UI_KAWAII && CONFIG_UI_BUBBLES
  	    (v->vfo || v->state != RS_IDLE || !custom_ui_enabled()) &&
  #endif
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -2200,7 +2200,7 @@
+ 	deny_led_start(sm);
+ 	outputs(sm);
+ 	changed(sm);
+-	if (reason != TXDENY_BUSY || !sm->deny_rx || sm->view.ch.mode == RADIO_MODE_DMR) {
++	if (reason != TXDENY_BUSY || !sm->deny_rx || sm->view.ch.mode == RADIO_MODE_DMR || sm->cps_busy_lock) {
+ 		beep(sm, BEEP_TX_DENY);
+ 	}
+ }
+--- a/tests/host/radioFeaturesTest.c
++++ b/tests/host/radioFeaturesTest.c
+@@ -395,8 +395,13 @@
+ static int16_t kv_tone[CODEPLUG_KEY_TX_DENY_TONE - CODEPLUG_KEY_CALL_END_TONE + 1] = { -1, -1, -1, -1 };
+ static uint8_t kv_serial;
+ static sig_rec_t kv_sig[SIG_EV_COUNT], startup;
++static uint8_t busy_key;
+ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
+ {
++	if (key == CODEPLUG_KEY_FM_BUSY && max && busy_key) {
++		*(uint8_t *)buf = busy_key;
++		return 1;
++	}
+ 	if (key == CODEPLUG_KEY_SIG_STARTUP && startup.ms10[0] && max >= SIG_REC_LEN) {
+ 		sig_rec_encode(&startup, buf);
+ 		return SIG_REC_LEN;
+@@ -3647,6 +3652,18 @@
+ 
+ static void test_bcl_inhibit(void)
+ {
++	busy_key = 1;
++	start();
++	signal_on(0, 146520000, 30, no_tone);
++	run(100);
++	beep_stats_t before, after;
++	beep_get_stats(&before);
++	req(RREQ_PTT, 1);
++	beep_get_stats(&after);
++	CHECK(sm.view.tx_deny == TXDENY_BUSY && !hw.tx_calls && hw.audio);
++	CHECK(after.played == before.played + 1);
++	req(RREQ_PTT, 0);
++	busy_key = 0;
+ 	start();
+ 	settings(set_bcl_carrier);
+ 	signal_on(0, 146520000, 30, no_tone);
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -3794,6 +3794,13 @@
+ 		air_call_t ac;
+ 		bool air_rx = air_call(v, &ac);
+ 		if (air_rx) {
++			// Give a known caller the first row and keep the destination and lock on the second.
++			if (two && ac.played && ac.name[0] && ac.src && w >= 200 &&
++			    draw_air_source(v, y, y2)) {
++				ac.src = 0;
++				air_call_line(&ac, sm, y2, s->label_first);
++				break;
++			}
+ 			// On a two-row display, keep the caller if the destination pushed it out of the call line.
+ 			bool omitted = air_call_line(&ac, sm, two ? y2 : y, s->label_first);
+ 			if (!two || (omitted && draw_air_source(v, y, y2)))
