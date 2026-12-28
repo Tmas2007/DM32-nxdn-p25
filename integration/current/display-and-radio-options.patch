@@ -245,3 +245,35 @@
  			// On a two-row display, keep the caller if the destination pushed it out of the call line.
  			bool omitted = air_call_line(&ac, sm, two ? y2 : y, s->label_first);
  			if (!two || (omitted && draw_air_source(v, y, y2)))
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -13791,6 +13791,10 @@
+ 	uint8_t threshold = radio_sm_squelch_open_below(sq);
+ 	unsigned open_below = threshold + fm_squelch_open_margin(sm, sq);
+ 	unsigned close_below = threshold + RADIO_SQL_HYST_DB;
++	// A board's level-1 opening margin can consume the entire hysteresis.
++	// Leave one noise count between opening and closing without moving the opening point.
++	if (sq == 1 && close_below <= open_below)
++		close_below = open_below + 1u;
+ 	bool listening = bcast_listening(sm);
+ 	bool opens = (listening || (sm->view.tone_ok && (sq == 0 || st.noise < open_below))) && !dual_peeking(sm) &&
+ 		     !parked(&sm->view.ch) && !sm->view.am_unavailable;
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -1597,8 +1597,14 @@
+ 				CHECK(sm.view.state == RS_RX && hw.audio && sm.close_count == 0);
+ 			}
+ 
+-			// Real carrier loss still closes on the second sample, even at the ordinary close line.
+-			rx_signal(threshold + RADIO_SQL_HYST_DB, true);
++			// Raw 42 cannot open L1, but should not close it again after raw 41.
++			if (level == 1) {
++				rx_signal(fd6818_noise(42), true);
++				poll_for(4 * RADIO_POLL_MS);
++				CHECK(sm.view.state == RS_RX && hw.audio && !sm.close_count);
++			}
++			// Actual loss still closes after two polls on either band.
++			rx_signal(level == 1 ? fd6818_noise(43) : threshold + RADIO_SQL_HYST_DB, true);
+ 			poll_for(RADIO_POLL_MS);
+ 			CHECK(sm.view.state == RS_RX && hw.audio);
+ 			poll_for(RADIO_POLL_MS);
