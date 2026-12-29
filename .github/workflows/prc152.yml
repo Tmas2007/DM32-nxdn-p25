@@ -36,6 +36,7 @@ jobs:
         run: |
           set -eu
           TREE=build/p25-phase2
+          python3 tools/add_mncr.py
           python3 tools/build_current.py --tree "$TREE" --p25-phase2 --extension units --jobs 4
           git -C "$TREE" fetch -q --depth=1 "$GITHUB_WORKSPACE" "$GITHUB_SHA"
           cd "$TREE"
