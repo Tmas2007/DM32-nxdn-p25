@@ -79,8 +79,8 @@ def main():
 	# pixel fonts, as on a tactical radio LCD
 	edit(Path(sys.argv[1]) / 'boards/dm32/config.mk', 'CONFIG_FONT_AA ?= y', 'CONFIG_FONT_AA ?= n')
 	edit(ui / 'ui.c', 'static void ui_task(void *arg)\n{', SELFTEST)
-	edit(ui / 'ui.c', 'vTaskDelay(pdMS_TO_TICKS(SPLASH_MS));',
-	     'vTaskDelay(pdMS_TO_TICKS(SPLASH_MS));\n\tif (have_fb)\n\t\tui_selftest();')
+	# after the logo, whose duration is a setting
+	edit(ui / 'ui.c', '\t\thold -= slice;\n\t}', '\t\thold -= slice;\n\t}\n\tif (have_fb)\n\t\tui_selftest();')
 	edit(ui / 'ui.c', '#include "config.h"',
 	     '#include "config.h"\n#include "font.h"\n#include "gfx.h"\n#include "fmt.h"\n#include "storage/storage.h"')
 	print('mncr_extra: applied')
