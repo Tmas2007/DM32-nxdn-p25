@@ -478,6 +478,9 @@ def prepare(tree, dstar=False, data_rx=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-display.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'scan-skip-unknown.patch', cwd=tree)
 	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	run('python3', ROOT / 'tools/mncr_theme.py', tree)
+	run('python3', ROOT / 'tools/monitor833.py', tree)
+	run('python3', ROOT / 'tools/mncr_extra.py', tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
