@@ -58,7 +58,7 @@ def main():
 	gfx = ui / 'gfx.c'
 	edit(gfx, 'void gfx_fill(int x, int y, int w, int h, color_t c)\n{', KNOCK)
 	edit(gfx, 'for (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel',
-	     'if (ko_on) {\n\t\tko_fill(x0, y0, x1, y1, c);\n\t\tif (c == ko_ink)\n\t\t\tc = ko(x0, y0, c);\n\t}\n'
+	     'if (ko_on) {\n\t\tif (c == ko_key && x1 - x0 > gfx_width() / 2) {\n\t\t\tx0 = 0;\n\t\t\tx1 = gfx_width();\n\t\t}\n\t\tko_fill(x0, y0, x1, y1, c);\n\t\tif (c == ko_ink)\n\t\t\tc = ko(x0, y0, c);\n\t}\n'
 	     '\tfor (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel')
 	edit(gfx, 'span(x, x + 1, y, c);\n}\n\ncolor_t gfx_get_pixel', 'span(x, x + 1, y, ko(x, y, c));\n}\n\ncolor_t gfx_get_pixel')
 	edit(gfx, 'void gfx_clear(color_t c)\n{', 'void gfx_clear(color_t c)\n{\n\tfor (int i = 0; i < 8; i++)\n\t\tko_box[i].x1 = 0;')

@@ -13,13 +13,13 @@ static void mncr_apply(void)
 		gfx_knockout(false, 0, 0, 0);
 		return;
 	}
-	const color_t ink = RGB565(16, 24, 8), lcd = RGB565(142, 172, 72);	// PRC-148 style backlit LCD
+	const color_t ink = RGB565(0, 12, 0), lcd = RGB565(150, 204, 24);	// vivid backlit green LCD
 	ui_col.bg = ui_col.hint_bg = ui_col.strip_bg = ui_col.focus_fg = ui_col.pill_fg = lcd;
 	ui_col.pill_dark_fg = lcd;	// word on the TX / RX / IDLE boxes
 	ui_col.fg = ui_col.dim = ui_col.line = ui_col.tx = ui_col.rx = ui_col.warn = ink;
 	ui_col.idle = ui_col.focus = ui_col.priv = ui_col.strip_warn = ui_col.chnum = ink;
 	// the selection is black too, but its own value, so the drawing layer can invert what is drawn on it
-	ui_col.focus = RGB565(24, 28, 8);
+	ui_col.focus = RGB565(8, 16, 8);
 	gfx_knockout(true, ui_col.focus, ink, lcd);
 }
 
