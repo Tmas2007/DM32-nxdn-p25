@@ -69,9 +69,12 @@ def main():
 	edit(ui / 'gfx.h', 'void gfx_clear(color_t c);', 'void gfx_clear(color_t c);\nvoid gfx_knockout(bool on, color_t key, color_t ink, color_t to);')
 	screens = ui / 'ui_screens.c'
 	edit(screens, 'ui_colors_t ui_col;', 'ui_colors_t ui_col;\nstatic void draw_meter(int x, int y, int w, int h, int16_t dbm);')
-	# a long RSSI rectangle in the status line instead of the little bars
-	edit(screens, 'rx -= sw + f->w / 2;\n', 'rx -= sw + f->w / 2;\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\trx -= 36;\n'
-	     '\t\t\tdraw_meter(rx, by, sw + 36, bh - 1, v->rssi_dbm);\n\t\t} else\n')
+	# no signal meter in the status line, no IDLE box, no icons before menu items
+	edit(screens, 'rx -= sw + f->w / 2;\n', 'rx -= sw + f->w / 2;\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\trx += sw + f->w / 2;\n\t\t} else\n')
+	edit(screens, 'pbg = ui_col.warn; pfg = colored_pill_fg(); break;\n\tdefault: break;\n\t}\n',
+	     'pbg = ui_col.warn; pfg = colored_pill_fg(); break;\n\tdefault: break;\n\t}\n'
+	     '\tif (ui_theme == UI_THEME_DARK && st == RS_IDLE && !scan_pill) {\n\t\tword = "";\n\t\tpbg = pfg = ui_col.bg;\n\t}\n')
+	edit(screens, 'x = factory_hub_icon(', 'x = ui_theme == UI_THEME_DARK ? x : factory_hub_icon(')
 	# MNCR: the next font size up for lists and the status line
 	edit(screens, 'L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;\n#if CONFIG_FONT_BIG',
 	     'L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;\n#if CONFIG_FONT_BIG')

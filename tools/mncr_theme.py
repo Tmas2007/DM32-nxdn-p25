@@ -13,13 +13,13 @@ static void mncr_apply(void)
 		gfx_knockout(false, 0, 0, 0);
 		return;
 	}
-	const color_t ink = RGB565(16, 36, 8), lcd = RGB565(155, 188, 15);	// green liquid crystal
+	const color_t ink = RGB565(8, 28, 20), lcd = RGB565(128, 184, 140);	// cool green liquid crystal
 	ui_col.bg = ui_col.hint_bg = ui_col.strip_bg = ui_col.focus_fg = ui_col.pill_fg = lcd;
 	ui_col.pill_dark_fg = lcd;	// word on the TX / RX / IDLE boxes
 	ui_col.fg = ui_col.dim = ui_col.line = ui_col.tx = ui_col.rx = ui_col.warn = ink;
 	ui_col.idle = ui_col.focus = ui_col.priv = ui_col.strip_warn = ui_col.chnum = ink;
 	// the selection is black too, but its own value, so the drawing layer can invert what is drawn on it
-	ui_col.focus = RGB565(24, 40, 8);
+	ui_col.focus = RGB565(16, 32, 20);
 	gfx_knockout(true, ui_col.focus, ink, lcd);
 }
 
@@ -64,7 +64,12 @@ def main():
 	edit(r'n_theme\[\] = \{[^;]*\};', 'n_theme[] = {\n\tTRN(SET_VALUE_THEME_MNCR, "MNCR"), TRN(SET_VALUE_THEME_WHITE, "White"),\n'
 	     '\tTRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast") };')
 	# startup logo: one ink color on the theme background, no full color image
-	edit(re.escape('gfx_pixel(left + x, top + y, pal[value]);'), 'gfx_pixel(left + x, top + y, ui_col.fg);')
+	# the logo keeps its four shades (ink to LCD green); one with a light background is flipped
+	edit(re.escape('gfx_clear(ui_col.bg);\n\tfor (int y = 0; y < edge; y++) {'),
+	     'gfx_clear(ui_col.bg);\n\tunsigned flip = ui_theme == UI_THEME_DARK && ((uint8_t)ui_render_scratch[0] >> 6) == 3 ? 3u : 0u;\n'
+	     '\tfor (int y = 0; y < edge; y++) {')
+	edit(re.escape('unsigned value = (packed >> (6u - 2u * (col % 4u))) & 3u;'),
+	     'unsigned value = ((packed >> (6u - 2u * (col % 4u))) & 3u) ^ flip;')
 	edit(re.escape('if (gfx_bpp() >= 4 && map && map->openfw_eeprom + COLOR_SPLASH_ADDR'),
 	     'if (ui_theme != UI_THEME_DARK && gfx_bpp() >= 4 && map && map->openfw_eeprom + COLOR_SPLASH_ADDR')
 	for p in changed:
