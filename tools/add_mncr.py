@@ -2,7 +2,7 @@
 """Hooks the MNCR scripts into tools/build_current.py, after the last patch and before the compile."""
 from pathlib import Path
 
-SCRIPTS = ('mncr_theme.py', 'monitor833.py', 'mncr_extra.py')
+SCRIPTS = ('mncr_theme.py', 'monitor833.py', 'mncr_extra.py', 'mncr_ui.py')
 ANCHOR = "\tversion = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)\n"
 
 path = Path(__file__).with_name('build_current.py')

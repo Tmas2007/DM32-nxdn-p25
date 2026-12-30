@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Square corners, inverted drawing on the selection, continuous RSSI and volume bars. mncr_ui.py <tree>"""
+import sys
+from pathlib import Path
+
+KNOCK = '''// MNCR: ink drawn inside a selection bar turns into the LCD color
+static bool ko_on;
+static color_t ko_key, ko_ink, ko_to;
+static struct { int16_t x0, y0, x1, y1; } ko_box[8];
+static uint8_t ko_next;
+
+void gfx_knockout(bool on, color_t key, color_t ink, color_t to)
+{
+	ko_on = on;
+	ko_key = key;
+	ko_ink = ink;
+	ko_to = to;
+}
+
+static color_t ko(int x, int y, color_t c)
+{
+	if (ko_on && (c == ko_ink || c == ko_key))
+		for (int i = 0; i < 8; i++)
+			if (x >= ko_box[i].x0 && x < ko_box[i].x1 && y >= ko_box[i].y0 && y < ko_box[i].y1)
+				return ko_to;
+	return c;
+}
+
+static void ko_fill(int x0, int y0, int x1, int y1, color_t c)
+{
+	// a background fill removes the boxes it covers; a selection fill adds one
+	if (c == ko_to)
+		for (int i = 0; i < 8; i++)
+			if (x0 <= ko_box[i].x0 && x1 >= ko_box[i].x1 && y0 <= ko_box[i].y0 && y1 >= ko_box[i].y1)
+				ko_box[i].x1 = 0;
+	if (c == ko_key && x1 - x0 > 16 && y1 - y0 > 6) {
+		ko_box[ko_next].x0 = (int16_t)x0;
+		ko_box[ko_next].y0 = (int16_t)y0;
+		ko_box[ko_next].x1 = (int16_t)x1;
+		ko_box[ko_next].y1 = (int16_t)y1;
+		ko_next = (uint8_t)((ko_next + 1) % 8);
+	}
+}
+
+void gfx_fill(int x, int y, int w, int h, color_t c)
+{'''
+
+
+def edit(path, old, new):
+	text = path.read_text(encoding='utf-8')
+	if text.count(old) != 1:
+		raise SystemExit('mncr_ui: anchor not found once: ' + old)
+	path.write_text(text.replace(old, new), encoding='utf-8')
+
+
+def main():
+	ui = Path(sys.argv[1]) / 'core/ui'
+	gfx = ui / 'gfx.c'
+	edit(gfx, 'void gfx_fill(int x, int y, int w, int h, color_t c)\n{', KNOCK)
+	edit(gfx, 'for (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel',
+	     'if (ko_on) {\n\t\tko_fill(x0, y0, x1, y1, c);\n\t\tif (c == ko_ink)\n\t\t\tc = ko(x0, y0, c);\n\t}\n'
+	     '\tfor (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel')
+	edit(gfx, 'span(x, x + 1, y, c);\n}\n\ncolor_t gfx_get_pixel', 'span(x, x + 1, y, ko(x, y, c));\n}\n\ncolor_t gfx_get_pixel')
+	edit(gfx, 'void gfx_clear(color_t c)\n{', 'void gfx_clear(color_t c)\n{\n\tfor (int i = 0; i < 8; i++)\n\t\tko_box[i].x1 = 0;')
+	edit(gfx, 'return text(f, x, y, s, fg, false, 0);', 'return text(f, x, y, s, ko(x + ox + 1, y + oy + f->h / 2, fg), false, 0);')
+	# square corners everywhere
+	edit(gfx, 'gfx_fill(x + 1, y, w - 2, h, c);\n\tgfx_vline(x, y + 1, h - 2, c);\n\tgfx_vline(x + w - 1, y + 1, h - 2, c);',
+	     'gfx_fill(x, y, w, h, c);')
+	edit(ui / 'gfx.h', 'void gfx_clear(color_t c);', 'void gfx_clear(color_t c);\nvoid gfx_knockout(bool on, color_t key, color_t ink, color_t to);')
+	screens = ui / 'ui_screens.c'
+	# no filled status strip in MNCR
+	edit(screens, 'ui_theme != UI_THEME_BLACK_ORANGE;', 'ui_theme != UI_THEME_BLACK_ORANGE && ui_theme != UI_THEME_DARK;')
+	edit(screens, 'static void draw_meter(int x, int y, int w, int h, int16_t dbm)\n{',
+	     'static void draw_meter(int x, int y, int w, int h, int16_t dbm)\n{\n'
+	     '\tif (ui_theme == UI_THEME_DARK) {\t// one continuous bar\n'
+	     '\t\tint v = dbm == 0 || dbm <= -120 ? 0 : dbm >= -60 ? 60 : dbm + 120;\n'
+	     '\t\tgfx_rect(x, y, w, h, ui_col.fg);\n\t\tgfx_fill(x + 2, y + 2, (w - 4) * v / 60, h - 4, ui_col.fg);\n\t\treturn;\n\t}')
+	edit(screens, 'static void volume_segments(int x, int y, int w, int h, int step)\n{',
+	     'static void volume_segments(int x, int y, int w, int h, int step)\n{\n'
+	     '\tif (ui_theme == UI_THEME_DARK) {\n\t\tgfx_rect(x, y, w, h, ui_col.fg);\n'
+	     '\t\tgfx_fill(x + 2, y + 2, (w - 4) * step / RADIO_VOLUME_MAX, h - 4, ui_col.fg);\n\t\treturn;\n\t}')
+	print('mncr_ui: applied')
+
+
+if __name__ == '__main__':
+	main()
