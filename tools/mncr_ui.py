@@ -92,7 +92,25 @@ def main():
 	b = t.index('};', t.index('n_accent[]', a)) + 2
 	t = t[:a] + ('static const int16_t v_accent[] = { UI_ACCENT_DEFAULT };\n'
 		     'static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default") };') + t[b:]
+	# no Theme row in Settings
+	row = 'LIST(TRN(SET_LABEL_THEME, "Theme"), "contrast night green", UI_SET_THEME, v_theme, n_theme),'
+	if t.count(row) != 1:
+		raise SystemExit('mncr_ui: Theme row not found')
+	t = t.replace(row, '')
+	for name in ('int16_t v_theme[]', 'tr_id_t n_theme[]'):
+		t = t.replace('static const ' + name, 'static const __attribute__((unused)) ' + name)
 	menus.write_text(t, encoding='utf-8')
+	# at flush, a selection bar is carried on over any background columns left at the right edge (a scroll bar gutter)
+	edit(gfx, 'void gfx_flush(void)\n{\n\tif (display == NULL)\n\t\treturn;\n',
+	     'void gfx_flush(void)\n{\n\tif (display == NULL)\n\t\treturn;\n'
+	     '\tfor (int i = 0; ko_on && i < 8; i++) {\n'
+	     '\t\tif (ko_box[i].x1 - ko_box[i].x0 <= gfx_width() / 2)\n\t\t\tcontinue;\n'
+	     '\t\tfor (int x = gfx_width() - 1; x >= gfx_width() - 16; x--) {\n'
+	     '\t\t\tint y = ko_box[i].y0;\n'
+	     '\t\t\twhile (y < ko_box[i].y1 && gfx_get_pixel(x, y) == ko_to)\n\t\t\t\ty++;\n'
+	     '\t\t\tif (y == ko_box[i].y1)\n'
+	     '\t\t\t\tfor (y = ko_box[i].y0; y < ko_box[i].y1; y++)\n\t\t\t\t\tspan(x, x + 1, y, ko_key);\n'
+	     '\t\t}\n\t}\n')
 	# no filled status strip in MNCR
 	edit(screens, 'ui_theme != UI_THEME_BLACK_ORANGE;', 'ui_theme != UI_THEME_BLACK_ORANGE && ui_theme != UI_THEME_DARK;')
 	edit(screens, 'static void draw_meter(int x, int y, int w, int h, int16_t dbm)\n{',

@@ -36,8 +36,8 @@ static void accent_apply_base(void)
 THEME = '''static void theme_set_base(uint8_t theme);
 void ui_theme_set(uint8_t theme)
 {
-	// a removed theme saved in the settings becomes MNCR
-	theme_set_base(theme > UI_THEME_HIGH_CONTRAST ? UI_THEME_DARK : theme);
+	(void)theme;	// MNCR is the only theme: whatever the settings hold
+	theme_set_base(UI_THEME_DARK);
 	mncr_apply();
 }
 
