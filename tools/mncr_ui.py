@@ -75,13 +75,6 @@ def main():
 	     'pbg = ui_col.warn; pfg = colored_pill_fg(); break;\n\tdefault: break;\n\t}\n'
 	     '\tif (ui_theme == UI_THEME_DARK && st == RS_IDLE && !scan_pill) {\n\t\tword = "";\n\t\tpbg = pfg = ui_col.bg;\n\t}\n')
 	edit(screens, 'x = factory_hub_icon(', 'x = ui_theme == UI_THEME_DARK ? x : factory_hub_icon(')
-	# MNCR: the next font size up for lists and the status line
-	edit(screens, 'L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;\n#if CONFIG_FONT_BIG',
-	     'L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;\n#if CONFIG_FONT_BIG')
-	t = screens.read_text(encoding='utf-8')
-	i = t.index('L->tiny = f8; L->small = &font_aa_9x18;')
-	j = t.index('#endif', i) + len('#endif')
-	screens.write_text(t[:j] + '\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\tL->tiny = f8; L->small = f12;\n\t\t}' + t[j:], encoding='utf-8')
 	# no accent colors and no colored (pink, bubble) styles
 	menus = ui / 'ui_menus.c'
 	t = menus.read_text(encoding='utf-8')
