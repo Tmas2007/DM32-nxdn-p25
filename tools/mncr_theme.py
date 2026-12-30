@@ -13,13 +13,13 @@ static void mncr_apply(void)
 		gfx_knockout(false, 0, 0, 0);
 		return;
 	}
-	const color_t ink = RGB565(0, 0, 0), lcd = RGB565(138, 156, 108);
+	const color_t ink = RGB565(16, 36, 8), lcd = RGB565(155, 188, 15);	// green liquid crystal
 	ui_col.bg = ui_col.hint_bg = ui_col.strip_bg = ui_col.focus_fg = ui_col.pill_fg = lcd;
 	ui_col.pill_dark_fg = lcd;	// word on the TX / RX / IDLE boxes
 	ui_col.fg = ui_col.dim = ui_col.line = ui_col.tx = ui_col.rx = ui_col.warn = ink;
 	ui_col.idle = ui_col.focus = ui_col.priv = ui_col.strip_warn = ui_col.chnum = ink;
 	// the selection is black too, but its own value, so the drawing layer can invert what is drawn on it
-	ui_col.focus = RGB565(8, 4, 8);
+	ui_col.focus = RGB565(24, 40, 8);
 	gfx_knockout(true, ui_col.focus, ink, lcd);
 }
 
@@ -61,7 +61,7 @@ def main():
 	edit(re.escape('static void accent_apply(void)\n{'), APPLY + ACCENT)
 	edit(re.escape('void ui_theme_set(uint8_t theme)\n{'), THEME)
 	edit(r'v_theme\[\] = \{[^;]*\};', 'v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST };')
-	edit(r'n_theme\[\] = \{[^;]*\};', 'n_theme[] = {\n\tTRN(SET_VALUE_THEME_MNCR, "MNCR"), TRN(SET_VALUE_THEME_LIGHT, "Light"),\n'
+	edit(r'n_theme\[\] = \{[^;]*\};', 'n_theme[] = {\n\tTRN(SET_VALUE_THEME_MNCR, "MNCR"), TRN(SET_VALUE_THEME_WHITE, "White"),\n'
 	     '\tTRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast") };')
 	# startup logo: one ink color on the theme background, no full color image
 	edit(re.escape('gfx_pixel(left + x, top + y, pal[value]);'), 'gfx_pixel(left + x, top + y, ui_col.fg);')

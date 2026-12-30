@@ -68,6 +68,35 @@ def main():
 	     'gfx_fill(x, y, w, h, c);')
 	edit(ui / 'gfx.h', 'void gfx_clear(color_t c);', 'void gfx_clear(color_t c);\nvoid gfx_knockout(bool on, color_t key, color_t ink, color_t to);')
 	screens = ui / 'ui_screens.c'
+	edit(screens, 'ui_colors_t ui_col;', 'ui_colors_t ui_col;\nstatic void draw_meter(int x, int y, int w, int h, int16_t dbm);')
+	# a long RSSI rectangle in the status line instead of the little bars
+	edit(screens, 'rx -= sw + f->w / 2;\n', 'rx -= sw + f->w / 2;\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\trx -= 36;\n'
+	     '\t\t\tdraw_meter(rx, by, sw + 36, bh - 1, v->rssi_dbm);\n\t\t} else\n')
+	# MNCR: the next font size up for lists and the status line
+	edit(screens, 'L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;\n#if CONFIG_FONT_BIG',
+	     'L->tiny = f6; L->small = f8; L->medium = f12; L->large = font_largest;\n#if CONFIG_FONT_BIG')
+	t = screens.read_text(encoding='utf-8')
+	i = t.index('L->tiny = f8; L->small = &font_aa_9x18;')
+	j = t.index('#endif', i) + len('#endif')
+	screens.write_text(t[:j] + '\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\tL->tiny = f8; L->small = f12;\n\t\t}' + t[j:], encoding='utf-8')
+	# no accent colors and no colored (pink, bubble) styles
+	menus = ui / 'ui_menus.c'
+	t = menus.read_text(encoding='utf-8')
+	def block(start, end, new):
+		nonlocal t
+		a = t.index(start)
+		b = t.index(end, a)
+		t = t[:a] + new + t[b:]
+	block('static const int16_t v_style[]', '_Static_assert(sizeof v_style',
+	      'static const int16_t v_style[] = { UI_STYLE_RADIOFOUNDRY, UI_STYLE_CENTERED, UI_STYLE_FACTORY,\n'
+	      '\tUI_STYLE_FACTORY_CENTERED };\nstatic const tr_id_t n_style[] = { TRX(SET_VALUE_STYLE_CLASSIC, "RadioFoundry"),\n'
+	      '\tTRN(SET_VALUE_STYLE_CENTERED, "Centered Home"), TRX(SET_VALUE_STYLE_FACTORY, "Factory Classic"),\n'
+	      '\tTRX(SET_VALUE_STYLE_FACTORY_CENTERED, "Factory Centered") };\n')
+	a = t.index('static const int16_t v_accent[]')
+	b = t.index('};', t.index('n_accent[]', a)) + 2
+	t = t[:a] + ('static const int16_t v_accent[] = { UI_ACCENT_DEFAULT };\n'
+		     'static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default") };') + t[b:]
+	menus.write_text(t, encoding='utf-8')
 	# no filled status strip in MNCR
 	edit(screens, 'ui_theme != UI_THEME_BLACK_ORANGE;', 'ui_theme != UI_THEME_BLACK_ORANGE && ui_theme != UI_THEME_DARK;')
 	edit(screens, 'static void draw_meter(int x, int y, int w, int h, int16_t dbm)\n{',

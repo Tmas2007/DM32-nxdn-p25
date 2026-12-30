@@ -49,8 +49,6 @@ def edit(path, old, new):
 
 def main():
 	ui = Path(sys.argv[1]) / 'core/ui'
-	# pixel fonts, as on a tactical radio LCD
-	edit(Path(sys.argv[1]) / 'boards/dm32/config.mk', 'CONFIG_FONT_AA ?= y', 'CONFIG_FONT_AA ?= n')
 	edit(ui / 'ui.c', 'static void ui_task(void *arg)\n{', SELFTEST)
 	# after the logo, whose duration is a setting
 	edit(ui / 'ui.c', '\t\thold -= slice;\n\t}', '\t\thold -= slice;\n\t}\n\tif (have_fb)\n\t\tui_selftest();')
