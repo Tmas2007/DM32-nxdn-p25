@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 SELFTEST = r'''// 7 s power-on self test. Passive only: no transmit, no audio, flash is only read.
-#define ST_MS 7000u
+#define ST_MS 10000u
 static void ui_selftest(void)
 {
 	TickType_t start = xTaskGetTickCount();

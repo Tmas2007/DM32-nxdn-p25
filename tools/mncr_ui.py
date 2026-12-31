@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 KNOCK = '''// MNCR: ink drawn inside a selection bar turns into the LCD color
-static bool ko_on;
 static color_t ko_key, ko_ink, ko_to, ko_grid;
 static struct { int16_t x0, y0, x1, y1; } ko_box[8];
 static uint8_t ko_next;
@@ -59,11 +58,14 @@ def main():
 	ui = Path(sys.argv[1]) / 'core/ui'
 	gfx = ui / 'gfx.c'
 	edit(gfx, 'void gfx_fill(int x, int y, int w, int h, color_t c)\n{', KNOCK)
+	edit(gfx, 'static void edge_pixel(int x, int y, color_t fg, unsigned a)\n{\n',
+	     'static bool ko_on;\t// MNCR theme active\nstatic void edge_pixel(int x, int y, color_t fg, unsigned a)\n{\n'
+	     '\tif (ko_on) {\n\t\tif (a < 2)\n\t\t\treturn;\n\t\ta = 1;\n\t}\n')
 	edit(gfx, 'for (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel',
-	     'if (ko_on) {\n\t\tif (c == ko_key && x1 - x0 > gfx_width() / 2) {\n\t\t\tx0 = 0;\n\t\t\tx1 = gfx_width();\n\t\t}\n\t\tko_fill(x0, y0, x1, y1, c);\n\t\tif (c == ko_ink)\n\t\t\tc = ko(x0, y0, c);\n\t}\n'
+	     'if (ko_on) {\n\t\tko_fill(x0, y0, x1, y1, c);\n\t\tif (c == ko_ink)\n\t\t\tc = ko(x0, y0, c);\n\t}\n'
 	     '\tfor (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1) {\n\t\t\tbool lcd = ko_on && c == ko_to;\t// the dark gaps between LCD dots\n'
-	     '\t\t\tspan(x0, x1, yy, lcd && yy % 3 == 2 ? ko_grid : c);\n'
-	     '\t\t\tif (lcd && yy % 3 != 2)\n\t\t\t\tfor (int xx = x0 + (2 - x0 % 3 + 3) % 3; xx < x1; xx += 3)\n'
+	     '\t\t\tspan(x0, x1, yy, c);\n'
+	     '\t\t\tif (lcd && ko_grid != ko_to && yy % 3 != 2)\n\t\t\t\tfor (int xx = x0 + (2 - x0 % 3 + 3) % 3; xx < x1; xx += 3)\n'
 	     '\t\t\t\t\tspan(xx, xx + 1, yy, ko_grid);\n\t\t}\n}\n\nvoid gfx_pixel')
 	edit(gfx, 'span(x, x + 1, y, c);\n}\n\ncolor_t gfx_get_pixel', 'span(x, x + 1, y, ko(x, y, c));\n}\n\ncolor_t gfx_get_pixel')
 	edit(gfx, 'void gfx_clear(color_t c)\n{', 'void gfx_clear(color_t c)\n{\n\tfor (int i = 0; i < 8; i++)\n\t\tko_box[i].x1 = 0;\n\tif (ko_on && c == ko_to) {\n'
@@ -124,8 +126,28 @@ def main():
 	edit(app, 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set((uint8_t)v);', 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set(UI_STYLE_FACTORY);')
 	# the unselected pane's letter must show on its filled tag
 	edit(screens, 'i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);', 'i ? "B" : "A", sel || rx || ui_theme == UI_THEME_DARK ? ui_col.bg : ui_col.fg);')
-	# the north mark sits above the circle, not on it
-	edit(ui / 'ui_gps.c', 'gfx_text(t, cx + 2, cy - r, "N", ui_col.dim);', 'gfx_text(t, cx - t->w / 2, cy - r - t->h, "N", ui_col.dim);')
+	# compass marks inside the circle, and the no-position message above it
+	edit(ui / 'ui_gps.c', 'gfx_text(t, cx + 2, cy - r, "N", ui_col.dim);',
+	     'gfx_text(t, cx + 3, cy - r + 4, "N", ui_col.fg);\n\tgfx_text(t, cx + 3, cy + r - t->h - 3, "S", ui_col.fg);\n'
+	     '\tgfx_text(t, cx - r + 4, cy - t->h - 1, "W", ui_col.fg);\n\tgfx_text(t, cx + r - t->w - 4, cy - t->h - 1, "E", ui_col.fg);')
+	gps = ui / 'ui_gps.c'
+	g, n = re.subn(r'gfx_text\(ui_layout\.small, 0, y, (p->in_view \? TR\(GPS_EMPTY_NO_POSITIONS)', r'gfx_text(ui_layout.small, 0, y - ui_layout.small->h, \1',
+		       gps.read_text(encoding='utf-8'))
+	if n != 1:
+		raise SystemExit('mncr_ui: GPS message not found')
+	gps.write_text(g, encoding='utf-8')
+	edit(screens, 'gfx_fill(0, ry, w, row_h, bg);\n\t\t\tfg = gfx_bpp() == 1',
+	     'gfx_fill(ui_theme == UI_THEME_DARK ? 4 : 0, ry, ui_theme == UI_THEME_DARK ? w - 8 : w, row_h, bg);\n\t\t\tfg = gfx_bpp() == 1')
+	edit(screens, 'int x = 1, inset = kawaii() ? 8 : 0;', 'int x = 1, inset = kawaii() ? 8 : 0;\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\tx = 8;\n\t\t\tinset = 8;\n\t\t}')
+	# logo 3.5 s, then the self test; keys, knobs and PTT do nothing until both are over
+	edit(ui / 'ui.c', '\t// Keep servicing the UI task during longer custom splash holds.\n',
+	     '\thold = 3500;\n\t// Keep servicing the UI task during longer custom splash holds.\n')
+	fwd = ui.parent / 'input/input_forward.c'
+	edit(fwd, 'void input_forward(const input_event_t *ev, bool ptt_blocked)\n{\n',
+	     'volatile bool mncr_input_locked = true;\t// until the self test is done\n\n'
+	     'void input_forward(const input_event_t *ev, bool ptt_blocked)\n{\n\tif (mncr_input_locked)\n\t\treturn;\n')
+	edit(ui / 'ui.c', 'static void ui_task(void *arg)\n{', 'extern volatile bool mncr_input_locked;\n\nstatic void ui_task(void *arg)\n{')
+	edit(ui / 'ui.c', 'keys pressed during the splash are dropped\n', 'keys pressed during the splash are dropped\n\tmncr_input_locked = false;\n')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it

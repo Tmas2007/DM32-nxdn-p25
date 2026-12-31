@@ -17,10 +17,9 @@ static void mncr_apply(void)
 	ui_col.bg = ui_col.hint_bg = ui_col.strip_bg = ui_col.focus_fg = ui_col.pill_fg = lcd;
 	ui_col.pill_dark_fg = lcd;	// word on the TX / RX / IDLE boxes
 	ui_col.fg = ui_col.dim = ui_col.line = ui_col.tx = ui_col.rx = ui_col.warn = ink;
-	ui_col.idle = ui_col.focus = ui_col.priv = ui_col.strip_warn = ui_col.chnum = ink;
-	// the selection is black too, but its own value, so the drawing layer can invert what is drawn on it
-	ui_col.focus = RGB565(8, 16, 8);
-	gfx_knockout(true, ui_col.focus, ink, lcd, RGB565(134, 184, 20));
+	ui_col.idle = ui_col.priv = ui_col.strip_warn = ui_col.chnum = ink;
+	ui_col.focus = RGB565(8, 16, 8);	// black, but its own value: what is drawn on it is inverted
+	gfx_knockout(true, ui_col.focus, ink, lcd, lcd);
 }
 
 '''
