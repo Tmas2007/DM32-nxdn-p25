@@ -127,9 +127,23 @@ def main():
 	# only the selected (or receiving) pane has a filled A / B tag
 	edit(screens, 'gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_col.line);',
 	     'gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_theme == UI_THEME_DARK ? ui_col.bg : ui_col.line);')
-	# no Find screen from the number keys in dual watch
+	# dual watch: a number key types into the VFO, switching to its side first when the other one is selected
+	dual = ui / 'ui_dual.c'
+	dual.write_text(dual.read_text(encoding='utf-8') + '\n#if CONFIG_DUAL_WATCH\n'
+			'// the pane holding a VFO, the selected one first; -1 when neither does\n'
+			'int mncr_dual_vfo_pane(void)\n{\n\tint sel = dual()->sel;\n'
+			'\tif (ref[sel].vfo)\n\t\treturn sel;\n\treturn ref[!sel].vfo ? !sel : -1;\n}\n#endif\n', encoding='utf-8')
 	edit(app, '} else {\n\t\t\tchar q[2] = { (char)(\'0\' + d), 0 };',
-	     '} else if (ui_st.dual.on) {\n\t\t\tui_toast("A/B: select the VFO");\n\t\t} else {\n\t\t\tchar q[2] = { (char)(\'0\' + d), 0 };')
+	     '#if CONFIG_DUAL_WATCH\n\t\t} else if (ui_st.dual.on) {\n\t\t\tint p = mncr_dual_vfo_pane();\n'
+	     '\t\t\tif (p < 0) {\n\t\t\t\tui_toast("No VFO in dual watch");\n\t\t\t} else {\n'
+	     '\t\t\t\tui_dual_select((uint8_t)p);\n\t\t\t\tentry_last = now;\n\t\t\t\tentry_digit((char)(\'0\' + d));\n\t\t\t}\n'
+	     '#endif\n\t\t} else {\n\t\t\tchar q[2] = { (char)(\'0\' + d), 0 };')
+	# the typed digits stay while the radio is still moving over to the VFO
+	edit(app, 'if (ui_st.entry && (now - entry_last >= ENTRY_TIMEOUT_MS || !view->vfo))',
+	     'bool on_vfo = view->vfo;\n#if CONFIG_DUAL_WATCH\n'
+	     '\ton_vfo = on_vfo || (ui_st.dual.on && mncr_dual_vfo_pane() == ui_st.dual.sel);\n#endif\n'
+	     '\tif (ui_st.entry && (now - entry_last >= ENTRY_TIMEOUT_MS || !on_vfo))')
+	edit(app, 'static void entry_digit(char d)\n{', '#if CONFIG_DUAL_WATCH\nint mncr_dual_vfo_pane(void);\n#endif\n\nstatic void entry_digit(char d)\n{')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
