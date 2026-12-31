@@ -124,6 +124,8 @@ def main():
 	edit(app, 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set((uint8_t)v);', 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set(UI_STYLE_FACTORY);')
 	# the unselected pane's letter must show on its filled tag
 	edit(screens, 'i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);', 'i ? "B" : "A", sel || rx || ui_theme == UI_THEME_DARK ? ui_col.bg : ui_col.fg);')
+	# the north mark sits above the circle, not on it
+	edit(ui / 'ui_gps.c', 'gfx_text(t, cx + 2, cy - r, "N", ui_col.dim);', 'gfx_text(t, cx - t->w / 2, cy - r - t->h, "N", ui_col.dim);')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
