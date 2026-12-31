@@ -10,7 +10,7 @@ APPLY = '''// MNCR: monochrome LCD look, black on muted olive, selection inverte
 static void mncr_apply(void)
 {
 	if (ui_theme != UI_THEME_DARK || gfx_bpp() == 1) {
-		gfx_knockout(false, 0, 0, 0);
+		gfx_knockout(false, 0, 0, 0, 0);
 		return;
 	}
 	const color_t ink = RGB565(0, 12, 0), lcd = RGB565(150, 204, 24);	// vivid backlit green LCD
@@ -20,7 +20,7 @@ static void mncr_apply(void)
 	ui_col.idle = ui_col.focus = ui_col.priv = ui_col.strip_warn = ui_col.chnum = ink;
 	// the selection is black too, but its own value, so the drawing layer can invert what is drawn on it
 	ui_col.focus = RGB565(8, 16, 8);
-	gfx_knockout(true, ui_col.focus, ink, lcd);
+	gfx_knockout(true, ui_col.focus, ink, lcd, RGB565(134, 184, 20));
 }
 
 '''

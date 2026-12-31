@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Square corners, inverted drawing on the selection, continuous RSSI and volume bars. mncr_ui.py <tree>"""
+import re
 import sys
 from pathlib import Path
 
 KNOCK = '''// MNCR: ink drawn inside a selection bar turns into the LCD color
 static bool ko_on;
-static color_t ko_key, ko_ink, ko_to;
+static color_t ko_key, ko_ink, ko_to, ko_grid;
 static struct { int16_t x0, y0, x1, y1; } ko_box[8];
 static uint8_t ko_next;
 
-void gfx_knockout(bool on, color_t key, color_t ink, color_t to)
+void gfx_knockout(bool on, color_t key, color_t ink, color_t to, color_t grid)
 {
+	ko_grid = grid;
 	ko_on = on;
 	ko_key = key;
 	ko_ink = ink;
@@ -59,14 +61,18 @@ def main():
 	edit(gfx, 'void gfx_fill(int x, int y, int w, int h, color_t c)\n{', KNOCK)
 	edit(gfx, 'for (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel',
 	     'if (ko_on) {\n\t\tif (c == ko_key && x1 - x0 > gfx_width() / 2) {\n\t\t\tx0 = 0;\n\t\t\tx1 = gfx_width();\n\t\t}\n\t\tko_fill(x0, y0, x1, y1, c);\n\t\tif (c == ko_ink)\n\t\t\tc = ko(x0, y0, c);\n\t}\n'
-	     '\tfor (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1)\n\t\t\tspan(x0, x1, yy, c);\n}\n\nvoid gfx_pixel')
+	     '\tfor (int yy = y0; yy < y1; yy++)\n\t\tif (x0 < x1) {\n\t\t\tbool lcd = ko_on && c == ko_to;\t// the dark gaps between LCD dots\n'
+	     '\t\t\tspan(x0, x1, yy, lcd && yy % 3 == 2 ? ko_grid : c);\n'
+	     '\t\t\tif (lcd && yy % 3 != 2)\n\t\t\t\tfor (int xx = x0 + (2 - x0 % 3 + 3) % 3; xx < x1; xx += 3)\n'
+	     '\t\t\t\t\tspan(xx, xx + 1, yy, ko_grid);\n\t\t}\n}\n\nvoid gfx_pixel')
 	edit(gfx, 'span(x, x + 1, y, c);\n}\n\ncolor_t gfx_get_pixel', 'span(x, x + 1, y, ko(x, y, c));\n}\n\ncolor_t gfx_get_pixel')
-	edit(gfx, 'void gfx_clear(color_t c)\n{', 'void gfx_clear(color_t c)\n{\n\tfor (int i = 0; i < 8; i++)\n\t\tko_box[i].x1 = 0;')
+	edit(gfx, 'void gfx_clear(color_t c)\n{', 'void gfx_clear(color_t c)\n{\n\tfor (int i = 0; i < 8; i++)\n\t\tko_box[i].x1 = 0;\n\tif (ko_on && c == ko_to) {\n'
+	     '\t\tgfx_fill(0, 0, gfx_width(), gfx_height(), c);\n\t\treturn;\n\t}')
 	edit(gfx, 'return text(f, x, y, s, fg, false, 0);', 'return text(f, x, y, s, ko(x + ox + 1, y + oy + f->h / 2, fg), false, 0);')
 	# square corners everywhere
 	edit(gfx, 'gfx_fill(x + 1, y, w - 2, h, c);\n\tgfx_vline(x, y + 1, h - 2, c);\n\tgfx_vline(x + w - 1, y + 1, h - 2, c);',
 	     'gfx_fill(x, y, w, h, c);')
-	edit(ui / 'gfx.h', 'void gfx_clear(color_t c);', 'void gfx_clear(color_t c);\nvoid gfx_knockout(bool on, color_t key, color_t ink, color_t to);')
+	edit(ui / 'gfx.h', 'void gfx_clear(color_t c);', 'void gfx_clear(color_t c);\nvoid gfx_knockout(bool on, color_t key, color_t ink, color_t to, color_t grid);')
 	screens = ui / 'ui_screens.c'
 	edit(screens, 'ui_colors_t ui_col;', 'ui_colors_t ui_col;\nstatic void draw_meter(int x, int y, int w, int h, int16_t dbm);')
 	# no signal meter in the status line, no IDLE box, no icons before menu items
@@ -99,7 +105,30 @@ def main():
 	t = t.replace(row, '')
 	for name in ('int16_t v_theme[]', 'tr_id_t n_theme[]'):
 		t = t.replace('static const ' + name, 'static const __attribute__((unused)) ' + name)
+	# menu rows the MNCR build does not offer
+	for row in (r'\tLIST\(TRN\(SET_LABEL_HIGHLIGHT_COLOR,[^\n]*\n', r'\tTOGGLE\(TRN\(SET_LABEL_FILLED_STATUS_BAR,[^\n]*\n',
+		    r'\tTOGGLE\(TRN\(SET_LABEL_LARGE_TEXT,[^\n]*\n', r'\tLIST\(TRN\(SET_LABEL_VISUAL_STYLE,[^\n]*\n\t\tv_style, n_style\),\n',
+		    r'\tLIST\(TRN\(SET_LABEL_HOME_TEXT_COLOR,[^\n]*\n'):
+		t, n = re.subn(row, '', t)
+		if n != 1:
+			raise SystemExit('mncr_ui: menu row found %d times: %s' % (n, row))
+	for name in ('v_style[]', 'n_style[]', 'v_accent[]', 'n_accent[]'):
+		t = t.replace(name + ' =', name + ' __attribute__((unused)) =')
 	menus.write_text(t, encoding='utf-8')
+	# the hidden settings stay at their defaults whatever was saved
+	app = ui / 'ui_app.c'
+	edit(app, 'ui_st.large_text = v != 0; break;', 'ui_st.large_text = false; break;')
+	edit(app, 'ui_st.home_text_color = v >= 0 && v < UI_ACCENT_COUNT ? (uint8_t)v : 0; break;', 'ui_st.home_text_color = 0; break;')
+	# the visual style is always Factory Classic
+	edit(app, 'ui_visual_style_set((uint8_t)ui_svc_setting_get(UI_SET_CLASSIC_STYLE));', 'ui_visual_style_set(UI_STYLE_FACTORY);')
+	edit(app, 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set((uint8_t)v);', 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set(UI_STYLE_FACTORY);')
+	# the unselected pane's letter must show on its filled tag
+	edit(screens, 'i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);', 'i ? "B" : "A", sel || rx || ui_theme == UI_THEME_DARK ? ui_col.bg : ui_col.fg);')
+	# dual watch: both frequencies in the same large digits
+	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
+	# keep the sky plot clear of the title above it
+	edit(ui / 'ui_gps.c', 'static void draw_sky(const ui_position_t *p, int y)\n{\n',
+	     'static void draw_sky(const ui_position_t *p, int y)\n{\n\ty += ui_layout.small->h;\n')
 	# at flush, a selection bar is carried on over any background columns left at the right edge (a scroll bar gutter)
 	edit(gfx, 'void gfx_flush(void)\n{\n\tif (display == NULL)\n\t\treturn;\n',
 	     'void gfx_flush(void)\n{\n\tif (display == NULL)\n\t\treturn;\n'
@@ -117,7 +146,7 @@ def main():
 	     'static void draw_meter(int x, int y, int w, int h, int16_t dbm)\n{\n'
 	     '\tif (ui_theme == UI_THEME_DARK) {\t// one continuous bar\n'
 	     '\t\tint v = dbm == 0 || dbm <= -120 ? 0 : dbm >= -60 ? 60 : dbm + 120;\n'
-	     '\t\tgfx_rect(x, y, w, h, ui_col.fg);\n\t\tgfx_fill(x + 2, y + 2, (w - 4) * v / 60, h - 4, ui_col.fg);\n\t\treturn;\n\t}')
+	     '\t\ty -= 2;\n\t\th += 5;\n\t\tgfx_rect(x, y, w, h, ui_col.fg);\n\t\tgfx_fill(x + 2, y + 2, (w - 4) * v / 60, h - 4, ui_col.fg);\n\t\treturn;\n\t}')
 	edit(screens, 'static void volume_segments(int x, int y, int w, int h, int step)\n{',
 	     'static void volume_segments(int x, int y, int w, int h, int step)\n{\n'
 	     '\tif (ui_theme == UI_THEME_DARK) {\n\t\tgfx_rect(x, y, w, h, ui_col.fg);\n'
