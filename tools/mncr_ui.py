@@ -124,30 +124,12 @@ def main():
 	# the visual style is always Factory Classic
 	edit(app, 'ui_visual_style_set((uint8_t)ui_svc_setting_get(UI_SET_CLASSIC_STYLE));', 'ui_visual_style_set(UI_STYLE_FACTORY);')
 	edit(app, 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set((uint8_t)v);', 'case UI_SET_CLASSIC_STYLE:\n\t\tui_visual_style_set(UI_STYLE_FACTORY);')
-	# the unselected pane's letter must show on its filled tag
-	edit(screens, 'i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);', 'i ? "B" : "A", sel || rx || ui_theme == UI_THEME_DARK ? ui_col.bg : ui_col.fg);')
-	# compass marks inside the circle, and the no-position message above it
-	edit(ui / 'ui_gps.c', 'gfx_text(t, cx + 2, cy - r, "N", ui_col.dim);',
-	     'gfx_text(t, cx + 3, cy - r + 4, "N", ui_col.fg);\n\tgfx_text(t, cx + 3, cy + r - t->h - 3, "S", ui_col.fg);\n'
-	     '\tgfx_text(t, cx - r + 4, cy - t->h - 1, "W", ui_col.fg);\n\tgfx_text(t, cx + r - t->w - 4, cy - t->h - 1, "E", ui_col.fg);')
-	gps = ui / 'ui_gps.c'
-	g, n = re.subn(r'gfx_text\(ui_layout\.small, 0, y, (p->in_view \? TR\(GPS_EMPTY_NO_POSITIONS)', r'gfx_text(ui_layout.small, 0, y - ui_layout.small->h, \1',
-		       gps.read_text(encoding='utf-8'))
-	if n != 1:
-		raise SystemExit('mncr_ui: GPS message not found')
-	gps.write_text(g, encoding='utf-8')
-	edit(screens, 'gfx_fill(0, ry, w, row_h, bg);\n\t\t\tfg = gfx_bpp() == 1',
-	     'gfx_fill(ui_theme == UI_THEME_DARK ? 4 : 0, ry, ui_theme == UI_THEME_DARK ? w - 8 : w, row_h, bg);\n\t\t\tfg = gfx_bpp() == 1')
-	edit(screens, 'int x = 1, inset = kawaii() ? 8 : 0;', 'int x = 1, inset = kawaii() ? 8 : 0;\n\t\tif (ui_theme == UI_THEME_DARK) {\n\t\t\tx = 8;\n\t\t\tinset = 8;\n\t\t}')
-	# logo 3.5 s, then the self test; keys, knobs and PTT do nothing until both are over
-	edit(ui / 'ui.c', '\t// Keep servicing the UI task during longer custom splash holds.\n',
-	     '\thold = 3500;\n\t// Keep servicing the UI task during longer custom splash holds.\n')
-	fwd = ui.parent / 'input/input_forward.c'
-	edit(fwd, 'void input_forward(const input_event_t *ev, bool ptt_blocked)\n{\n',
-	     'volatile bool mncr_input_locked = true;\t// until the self test is done\n\n'
-	     'void input_forward(const input_event_t *ev, bool ptt_blocked)\n{\n\tif (mncr_input_locked)\n\t\treturn;\n')
-	edit(ui / 'ui.c', 'static void ui_task(void *arg)\n{', 'extern volatile bool mncr_input_locked;\n\nstatic void ui_task(void *arg)\n{')
-	edit(ui / 'ui.c', 'keys pressed during the splash are dropped\n', 'keys pressed during the splash are dropped\n\tmncr_input_locked = false;\n')
+	# only the selected (or receiving) pane has a filled A / B tag
+	edit(screens, 'gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_col.line);',
+	     'gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_theme == UI_THEME_DARK ? ui_col.bg : ui_col.line);')
+	# no Find screen from the number keys in dual watch
+	edit(app, '} else {\n\t\t\tchar q[2] = { (char)(\'0\' + d), 0 };',
+	     '} else if (ui_st.dual.on) {\n\t\t\tui_toast("A/B: select the VFO");\n\t\t} else {\n\t\t\tchar q[2] = { (char)(\'0\' + d), 0 };')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
