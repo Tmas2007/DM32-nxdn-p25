@@ -13,7 +13,7 @@ static void mncr_apply(void)
 		gfx_knockout(false, 0, 0, 0, 0);
 		return;
 	}
-	const color_t ink = RGB565(0, 12, 0), lcd = RGB565(150, 204, 24);	// vivid backlit green LCD
+	const color_t ink = RGB565(16, 16, 0), lcd = RGB565(174, 196, 32);	// warm green LCD
 	ui_col.bg = ui_col.hint_bg = ui_col.strip_bg = ui_col.focus_fg = ui_col.pill_fg = lcd;
 	ui_col.pill_dark_fg = lcd;	// word on the TX / RX / IDLE boxes
 	ui_col.fg = ui_col.dim = ui_col.line = ui_col.tx = ui_col.rx = ui_col.warn = ink;
