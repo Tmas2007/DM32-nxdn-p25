@@ -165,6 +165,40 @@ def main():
 	if not hits:
 		raise SystemExit('mncr_ui: the Zones label was not found')
 	subprocess.run([sys.executable, 'tools/i18n.py', '--sync'], cwd=Path(sys.argv[1]), check=True)
+	# main menu order: Settings, Net presets, Net, Tools, Recent, Messages, Contacts (then Last caller)
+	edit(menus, 'return (uint8_t)(hub_has_last() ? i : i + 1u);',
+	     'static const uint8_t order[] = { 7, 4, 5, 6, 3, 2, 1, 0 };\n\treturn order[i < 8u ? i : 7u];')
+	# the step next to the width, on single and dual watch
+	edit(ui / 'ui_screens.h', 'extern ui_colors_t ui_col;', 'extern ui_colors_t ui_col;\nconst char *mncr_step_text(uint32_t hz);')
+	edit(screens, 'ui_colors_t ui_col;\n', 'ui_colors_t ui_col;\n\n'
+	     '// "8.33kHz", "12.5kHz", "25kHz"\nconst char *mncr_step_text(uint32_t hz)\n{\n\tstatic char t[14];\n'
+	     '\tunsigned k = (unsigned)(hz / 1000u), d = (unsigned)(hz % 1000u / 10u), n = 0;\n'
+	     '\tif (k >= 100u)\n\t\tt[n++] = (char)(\'0\' + k / 100u % 10u);\n\tif (k >= 10u)\n\t\tt[n++] = (char)(\'0\' + k / 10u % 10u);\n'
+	     '\tt[n++] = (char)(\'0\' + k % 10u);\n\tif (d) {\n\t\tt[n++] = \'.\';\n\t\tt[n++] = (char)(\'0\' + d / 10u);\n'
+	     '\t\tif (d % 10u)\n\t\t\tt[n++] = (char)(\'0\' + d % 10u);\n\t}\n\tt[n++] = \'k\';\n\tt[n++] = \'H\';\n\tt[n++] = \'z\';\n\tt[n] = 0;\n\treturn t;\n}\n')
+	edit(screens, 'bw_temp ? ui_col.warn : ui_col.fg) + f->w;\n',
+	     'bw_temp ? ui_col.warn : ui_col.fg) + f->w;\n\tx = gfx_text(f, x, y, mncr_step_text(v->vfo_step_hz), ui_col.fg) + f->w;\n')
+	edit(screens, 'sb_str(&b, v->ch.bw == RADIO_BW_25K ? "25k" : "12.5k");\n            sb_str(&b, "  TX ");',
+	     'sb_str(&b, v->ch.bw == RADIO_BW_25K ? "25k" : "12.5k");\n            sb_chr(&b, \' \');\n            sb_str(&b, mncr_step_text(v->vfo_step_hz));\n            sb_str(&b, "  TX ");')
+	text = dual.read_text(encoding='utf-8')
+	old = 'sb_str(&b, ch.bw == RADIO_BW_25K ? " 25k" : " 12.5k");'
+	if text.count(old) != 2:
+		raise SystemExit('mncr_ui: dual width lines not found')
+	dual.write_text(text.replace(old, old + ' sb_str(&b, " "); sb_str(&b, mncr_step_text(ui_view()->vfo_step_hz));'), encoding='utf-8')
+	# Channels is NET, and every "zone" on screen reads NET
+	def words(m):
+		return m.group(1) + re.sub(r'\b[Zz][Oo][Nn][Ee][Ss]?\b', 'NET', m.group(2)) + '"'
+	core = Path(sys.argv[1]) / 'core'
+	for p in list(core.rglob('*.c')) + list(core.rglob('*.h')):
+		t = p.read_text(encoding='utf-8')
+		new = re.sub(r'(\bTR[XN]?\(\s*[A-Z0-9_]+\s*,\s*")((?:[^"\\]|\\.)*)"', words, t)
+		new = new.replace('TITLE_CHANNELS, "Channels"', 'TITLE_CHANNELS, "NET"')
+		if new != t:
+			p.write_text(new, encoding='utf-8')
+	subprocess.run([sys.executable, 'tools/i18n.py', '--sync'], cwd=Path(sys.argv[1]), check=True)
+	# no "Step" label in the VFO's top corner: the step already stands next to the width
+	edit(screens, '\t\tint rw = gfx_text_width(L->small, right);',
+	     '\t\tif (v->vfo && ui_theme == UI_THEME_DARK)\n\t\t\tright[0] = 0;\n\t\tint rw = gfx_text_width(L->small, right);')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
