@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Square corners, inverted drawing on the selection, continuous RSSI and volume bars. mncr_ui.py <tree>"""
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -154,6 +155,16 @@ def main():
 	     'font_glyph(f, (uint8_t)*s, &top, &rows, glyph_scratch);\n\t\tif (ko_on && mncr_glyph(f, x, y, (uint8_t)*s, fg))\n\t\t\tcontinue;\n\t\tif (g == NULL) {')
 	# no numbers before the menu rows; the number keys still open them
 	edit(screens, '\t\tif (it.num) {\n\t\t\tchar n[3]', '\t\tif (it.num && ui_theme != UI_THEME_DARK) {\n\t\t\tchar n[3]')
+	# the Zones menu is called NET PRESETS
+	hits = 0
+	for p in (Path(sys.argv[1]) / 'core').rglob('*.c'):
+		t = p.read_text(encoding='utf-8')
+		if 'TITLE_ZONES, "Zones"' in t:
+			hits += t.count('TITLE_ZONES, "Zones"')
+			p.write_text(t.replace('TITLE_ZONES, "Zones"', 'TITLE_ZONES, "NET PRESETS"'), encoding='utf-8')
+	if not hits:
+		raise SystemExit('mncr_ui: the Zones label was not found')
+	subprocess.run([sys.executable, 'tools/i18n.py', '--sync'], cwd=Path(sys.argv[1]), check=True)
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
