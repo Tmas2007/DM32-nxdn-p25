@@ -199,6 +199,24 @@ def main():
 	# no "Step" label in the VFO's top corner: the step already stands next to the width
 	edit(screens, '\t\tint rw = gfx_text_width(L->small, right);',
 	     '\t\tif (v->vfo && ui_theme == UI_THEME_DARK)\n\t\t\tright[0] = 0;\n\t\tint rw = gfx_text_width(L->small, right);')
+	# PROGRAMMING... while a PC reads or writes the codeplug
+	port = ui.parent / 'cps/cps_port.c'
+	edit(port, 'static void handler(const uint8_t *buf, size_t len, uint32_t now_ms)\n{\n',
+	     'volatile uint32_t mncr_cps_rx;\t// counts bytes-from-the-PC calls, for the PROGRAMMING screen\n\n'
+	     'static void handler(const uint8_t *buf, size_t len, uint32_t now_ms)\n{\n\tmncr_cps_rx++;\n')
+	edit(ui / 'ui.c', 'static void ui_task(void *arg)\n{', 'extern volatile uint32_t mncr_cps_rx;\n\n'
+	     'static void ui_programming(void)\n{\n\tstatic const char title[] = "PROGRAMMING...";\n\tconst font_t *f = &font_12x24;\n'
+	     '\tgfx_frame_begin();\n\tgfx_clear(ui_col.bg);\n'
+	     '\tgfx_text(f, (gfx_width() - gfx_text_width(f, title)) / 2, (gfx_height() - f->h) / 2, title, ui_col.fg);\n'
+	     '\tgfx_flush();\n}\n\nstatic void ui_task(void *arg)\n{')
+	edit(ui / 'ui.c', '\tfor (;;) {\n', '\tuint32_t cps_seen = mncr_cps_rx;\n\tTickType_t cps_at = 0;\n\tbool cps_screen = false;\n\tfor (;;) {\n'
+	     '\t\tif (have_fb && mncr_cps_rx != cps_seen) {\t// stays 3 s after the last data\n'
+	     '\t\t\tcps_seen = mncr_cps_rx;\n\t\t\tcps_at = xTaskGetTickCount();\n'
+	     '\t\t\tif (!cps_screen) {\n\t\t\t\tcps_screen = true;\n\t\t\t\tset_backlight(ui_app_brightness());\n\t\t\t\tui_programming();\n\t\t\t}\n\t\t}\n'
+	     '\t\tif (cps_screen) {\n\t\t\tif (xTaskGetTickCount() - cps_at < pdMS_TO_TICKS(3000)) {\n'
+	     '\t\t\t\tinput_event_t drop;\n\t\t\t\twhile (input_next(&drop, 0))\n\t\t\t\t\t;\n'
+	     '\t\t\t\tvTaskDelay(pdMS_TO_TICKS(50));\n\t\t\t\tcontinue;\n\t\t\t}\n'
+	     '\t\t\tcps_screen = false;\n\t\t\tradio_get_view(&view);\n\t\t\tgfx_frame_begin();\n\t\t\tui_app_draw();\n\t\t\tgfx_flush();\n\t\t}\n')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
