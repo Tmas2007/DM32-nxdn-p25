@@ -217,6 +217,9 @@ def main():
 	     '\t\t\t\tinput_event_t drop;\n\t\t\t\twhile (input_next(&drop, 0))\n\t\t\t\t\t;\n'
 	     '\t\t\t\tvTaskDelay(pdMS_TO_TICKS(50));\n\t\t\t\tcontinue;\n\t\t\t}\n'
 	     '\t\t\tcps_screen = false;\n\t\t\tradio_get_view(&view);\n\t\t\tgfx_frame_begin();\n\t\t\tui_app_draw();\n\t\t\tgfx_flush();\n\t\t}\n')
+	# the MNCR drawing and screens need more UI stack (the stack check found 88 bytes short at 504 words)
+	edit(ui / 'ui.c', 'void ui_start(void)\n{',
+	     '#if UI_TASK_STACK_WORDS < 600\n#undef UI_TASK_STACK_WORDS\n#define UI_TASK_STACK_WORDS 600\n#endif\n\nvoid ui_start(void)\n{')
 	# dual watch: both frequencies in the same large digits
 	edit(screens, 'int next = sel && !entry ? factory_frequency(', 'int next = (sel || ui_theme == UI_THEME_DARK) && !entry ? factory_frequency(')
 	# keep the sky plot clear of the title above it
