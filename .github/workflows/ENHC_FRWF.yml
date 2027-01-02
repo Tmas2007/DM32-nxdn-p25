@@ -1,4 +1,4 @@
-name: ENHC_FRWF
+name: Firmware_V3_MCR
 
 on:
   workflow_dispatch:
@@ -44,8 +44,10 @@ jobs:
           python3 tools/release.py --board dm32 --version "${GITHUB_SHA:0:8}-p25p2" --git "$GITHUB_SHA"
           python3 "$GITHUB_WORKSPACE/tools/package_p25_phase2.py" --source dist --out dist --board dm32 --git "$GITHUB_SHA"
           (cd dist && sha256sum --check SHA256SUMS)
+          cp "$(ls dist/*.bin | head -1)" dist/Firmware_V3_MCR.bin
+          ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dm32-prc152-acars
+          name: Firmware_V3_MCR
           path: build/p25-phase2/dist/*
